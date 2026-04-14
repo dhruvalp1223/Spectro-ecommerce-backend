@@ -1,0 +1,119 @@
+const mongoose = require("mongoose");
+const responseMessages = require("../utils/responseMessages");
+
+const newsletterSchema = new mongoose.Schema({
+  email: { type: String,allowNullEmpty: false},
+  status: {
+    type: Number,
+    default: 1,
+    enum: [1, 2], // Valid enum values
+    allowNullEmpty: true
+  },
+  isDeleted: { type: Boolean, default: false,allowNullEmpty: true },
+  createdAt: { type: Date, default: Date.now ,allowNullEmpty: true},
+  updatedAt: { type: Date,allowNullEmpty: true },
+});
+
+newsletterSchema.statics.createNew = async function (data) {
+    try {
+      const newdata = new this(data);
+      await newdata.save();
+
+      const result = await this.findById(newdata._id).select(
+        "-__v -createdAt -isDeleted -status -updatedAt"
+      );
+      return result;
+    } catch (err) {
+      throw new Error(err.message);
+    }
+  
+  };
+  
+  // Static method to get resources with filters
+  newsletterSchema.statics.getAll = async function (options = {}) {
+    try {
+    const { limit, skip = 0, sort = {  createdAt:-1 }, query = {} } = options;
+  
+    return await this.find(query).sort(sort).skip(skip).limit(limit).select('-__v  -updatedAt ');
+  } catch (err) {
+    throw new Error(err.message);
+  }
+  };
+
+  newsletterSchema.statics.getData = async function (options) {
+    try {
+      const { sort = { order: 1 }, query = {} } = options;
+  
+      return await this.find(query, "-__v -createdAt -isDeleted -status -updatedAt ").sort(sort);
+    } catch (err) {
+      throw new Error(err.message);
+    }
+  };
+
+  newsletterSchema.statics.getById = async function (id) {
+    try {
+        const result = await this.findById(id).select('-__v -createdAt -updatedAt');
+
+        if (!result) {
+          throw new Error(responseMessages.NotFound.message);
+        }
+
+     return result;
+    } catch (err) {
+      throw new Error(err.message);    
+    }
+
+};
+  
+  // Static method to update a resource
+  newsletterSchema.statics.updateById = async function (id, data) {
+    try {
+      const updated = await this.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true });
+  
+      if (!updated) {
+        throw new Error(responseMessages.NotFound.message);
+      }
+  
+      return updated;
+    } catch (err) {
+      throw new Error(err.message);
+    }
+  };
+  
+  // Static method to soft-delete a resource
+  newsletterSchema.statics.softDeleteById = async function (id) {
+    try {
+      const result = await this.findById(id);
+      
+      if (!result) {
+        throw new Error(responseMessages.NotFound.message);
+      }
+      result.isDeleted = true;
+      result.updatedAt = new Date();
+      await result.save();
+      return result;
+    } catch (err) {
+      throw new Error(err.message);
+    }
+  };
+
+  newsletterSchema.statics.ActiveDeActive = async function (id, isDeleted) {
+    try {
+        const result = await this.findById(id);
+        
+        if (!result) {
+            throw new Error(responseMessages.NotFound.message);
+        }
+  
+        // Set the isDeleted field based on the passed value
+        result.isDeleted = isDeleted;
+        result.updatedAt = new Date();
+        
+        await result.save();
+        return result;
+    } catch (err) {
+        throw new Error(err.message);
+    }
+  };
+
+module.exports = mongoose.model("NewsLetter", newsletterSchema, "newsletters");
